@@ -57,6 +57,29 @@ public class LicenseRequestService {
     }
 
     @Transactional
+    public LicenseRequest cancelRequest(Long requestId, Long userId) {
+        User user = userService.getActiveUserOrThrow(userId);
+        LicenseRequest licenseRequest = getLicenseRequestOrThrow(requestId);
+
+        if (!licenseRequest.getUser().getId().equals(user.getId())) {
+            throw new AccessDeniedException(
+                    "License request's (id: " + requestId + ") owner is not user " + user.getEmail().value()
+            );
+        }
+
+        if (licenseRequest.getStatus() != LicenseRequestStatus.PENDING) {
+            throw new InvalidLicenseRequestStateException(
+                    "License request with id " + requestId + " has to be pending to cancel it"
+            );
+        }
+
+        licenseRequest.setStatus(LicenseRequestStatus.CANCELLED);
+
+        licenseRequest = licenseRequestRepository.save(licenseRequest);
+        return licenseRequest;
+    }
+
+    @Transactional
     public LicenseRequest rejectRequest(Long requestId, Long managerId) {
         User manager = userService.getActiveManagerOrThrow(managerId);
         LicenseRequest licenseRequest = getPendingRequestForManagerOrThrow(requestId, manager);

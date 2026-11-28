@@ -355,4 +355,51 @@ class LicenseRequestServiceTest {
         assertThrows(AccessDeniedException.class, () ->
                 licenseRequestService.approveRequest(request.getId(), otherManagerId));
     }
+
+    @Test
+    void cancelRequest_pendingOwnRequest_setsStatusCancelled() {
+        LicenseRequest request = licenseRequestService.requestLicense(
+                user.getId(), product.getId(), "Need license");
+
+        LicenseRequest cancelled = licenseRequestService.cancelRequest(request.getId(), user.getId());
+
+        assertEquals(LicenseRequestStatus.CANCELLED, cancelled.getStatus());
+        assertNull(cancelled.getReviewedBy());
+    }
+
+    @Test
+    void cancelRequest_differentUser_throwsAccessDeniedException() {
+        LicenseRequest request = licenseRequestService.requestLicense(
+                user.getId(), product.getId(), "Need license");
+
+        assertThrows(AccessDeniedException.class, () ->
+                licenseRequestService.cancelRequest(request.getId(), manager.getId()));
+    }
+
+    @Test
+    void cancelRequest_inactiveUser_throwsInactiveUserException() {
+        LicenseRequest request = licenseRequestService.requestLicense(
+                user.getId(), product.getId(), "Need license");
+        user.setActive(false);
+        userRepository.save(user);
+
+        assertThrows(InactiveUserException.class, () ->
+                licenseRequestService.cancelRequest(request.getId(), user.getId()));
+    }
+
+    @Test
+    void cancelRequest_alreadyReviewedRequest_throwsInvalidLicenseRequestStateException() {
+        LicenseRequest request = licenseRequestService.requestLicense(
+                user.getId(), product.getId(), "Need license");
+        licenseRequestService.rejectRequest(request.getId(), manager.getId());
+
+        assertThrows(InvalidLicenseRequestStateException.class, () ->
+                licenseRequestService.cancelRequest(request.getId(), user.getId()));
+    }
+
+    @Test
+    void cancelRequest_requestNotFound_throwsIllegalArgumentException() {
+        assertThrows(IllegalArgumentException.class, () ->
+                licenseRequestService.cancelRequest(999999L, user.getId()));
+    }
 }
