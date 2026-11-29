@@ -88,7 +88,6 @@ public class ProductService {
         if (request.description() != null) product.setDescription(request.description());
         if (request.maxSeatsCount() != null) product.setMaxSeatsCount(request.maxSeatsCount());
         if (request.price() != null) product.setPrice(request.price());
-        if (request.isActive() != null) product.setActive(request.isActive());
 
         if (request.categories() != null) {
             if (request.categories().isEmpty()) {

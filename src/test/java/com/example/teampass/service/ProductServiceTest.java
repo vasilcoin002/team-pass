@@ -142,8 +142,8 @@ class ProductServiceTest {
                 new Price(Currency.CZK, new BigDecimal("300.00")),
                 new HashSet<>(Set.of(ideCategory))
         ));
-        productService.updateProduct(created.getId(),
-                new UpdateProductRequest(null, null, null, null, null, false));
+        created.setActive(false);
+        productRepository.save(created);
 
         assertThrows(InactiveProductException.class, () ->
                 productService.getActiveProductOrThrow(created.getId()));
@@ -162,8 +162,7 @@ class ProductServiceTest {
                 "New desc",
                 50,
                 new Price(Currency.EUR, new BigDecimal("12.00")),
-                new HashSet<>(Set.of(ideCategory, cloudCategory)),
-                false
+                new HashSet<>(Set.of(ideCategory, cloudCategory))
         ));
 
         assertEquals("Docker Pro", updated.getName());
@@ -172,7 +171,7 @@ class ProductServiceTest {
         assertEquals(Currency.EUR, updated.getPrice().currency());
         assertEquals(0, new BigDecimal("12.00").compareTo(updated.getPrice().amount()));
         assertEquals(2, updated.getCategories().size());
-        assertFalse(updated.isActive());
+        assertTrue(updated.isActive());
     }
 
     @Test
@@ -184,7 +183,7 @@ class ProductServiceTest {
         ));
 
         Product updated = productService.updateProduct(created.getId(), new UpdateProductRequest(
-                null, "Team chat", null, null, null, null
+                null, "Team chat", null, null, null
         ));
 
         assertEquals("Slack", updated.getName());
@@ -202,7 +201,7 @@ class ProductServiceTest {
         ));
 
         Product updated = productService.updateProduct(created.getId(),
-                new UpdateProductRequest(null, null, null, null, null, null));
+                new UpdateProductRequest(null, null, null, null, null));
 
         assertEquals("Notion", updated.getName());
         assertEquals("Docs", updated.getDescription());
@@ -217,7 +216,7 @@ class ProductServiceTest {
         ));
 
         Product updated = productService.updateProduct(created.getId(), new UpdateProductRequest(
-                "Linear", "Updated tracker", null, null, null, null
+                "Linear", "Updated tracker", null, null, null
         ));
 
         assertEquals("Linear", updated.getName());
@@ -239,7 +238,7 @@ class ProductServiceTest {
 
         assertThrows(AlreadyExistsException.class, () ->
                 productService.updateProduct(second.getId(), new UpdateProductRequest(
-                        "Jira", null, null, null, null, null
+                        "Jira", null, null, null, null
                 )));
     }
 
@@ -253,7 +252,7 @@ class ProductServiceTest {
 
         assertThrows(ProductWithoutCategoryException.class, () ->
                 productService.updateProduct(created.getId(), new UpdateProductRequest(
-                        null, null, null, null, Set.of(), null
+                        null, null, null, null, Set.of()
                 )));
     }
 
@@ -261,7 +260,7 @@ class ProductServiceTest {
     void updateProduct_notFound_throwsIllegalArgumentException() {
         assertThrows(IllegalArgumentException.class, () ->
                 productService.updateProduct(999999L, new UpdateProductRequest(
-                        "Anything", null, null, null, null, null
+                        "Anything", null, null, null, null
                 )));
     }
 }

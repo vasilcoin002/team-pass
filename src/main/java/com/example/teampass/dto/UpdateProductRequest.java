@@ -11,9 +11,7 @@ public record UpdateProductRequest (
     String description,
     Integer maxSeatsCount,
     Price price,
-    Set<Category> categories,
-    // todo remove attr isActive, because it is now controlled by ProductLifecycleService
-    Boolean isActive
+    Set<Category> categories
 
 ) {
     public boolean isEmpty() {
@@ -21,7 +19,6 @@ public record UpdateProductRequest (
                 description == null &&
                 maxSeatsCount == null &&
                 price == null &&
-                categories == null &&
-                isActive == null;
+                categories == null;
     }
 }
