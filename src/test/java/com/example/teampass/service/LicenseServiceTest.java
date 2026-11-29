@@ -5,6 +5,7 @@ import com.example.teampass.exception.DuplicateLicenseRequestException;
 import com.example.teampass.exception.InactiveProductException;
 import com.example.teampass.exception.InactiveUserException;
 import com.example.teampass.exception.InsufficientBudgetException;
+import com.example.teampass.exception.InvalidLicenseStateException;
 import com.example.teampass.exception.NoAvailableSeatsException;
 import com.example.teampass.model.department.Department;
 import com.example.teampass.model.department.DepartmentMonthlyBudget;
@@ -184,5 +185,66 @@ class LicenseServiceTest {
 
         assertThrows(InsufficientBudgetException.class, () ->
                 licenseService.acquireLicenseForSelf(manager.getId(), product.getId()));
+    }
+
+    @Test
+    void releaseLicense_activeOwnLicense_setsReleasedAndRefundsBudget() {
+        License license = licenseService.acquireLicenseForSelf(manager.getId(), product.getId());
+
+        License released = licenseService.releaseLicense(license.getId(), manager.getId());
+
+        assertEquals(LicenseStatus.RELEASED, released.getStatus());
+        assertNotNull(released.getReleasedAt());
+
+        LocalDateTime now = LocalDateTime.now();
+        DepartmentMonthlyBudget budget = budgetRepository
+                .findByDepartmentIdAndBudgetYearAndBudgetMonth(department.getId(), now.getYear(), now.getMonthValue())
+                .orElseThrow();
+        assertEquals(0, BigDecimal.ZERO.compareTo(budget.getSpent()));
+    }
+
+    @Test
+    void releaseLicense_freesSeatForAnotherUser() {
+        product.setMaxSeatsCount(1);
+        productRepository.save(product);
+
+        License first = licenseService.issueLicense(employee, product);
+        licenseService.releaseLicense(first.getId(), employee.getId());
+
+        License second = licenseService.acquireLicenseForSelf(manager.getId(), product.getId());
+        assertEquals(LicenseStatus.ACTIVE, second.getStatus());
+    }
+
+    @Test
+    void releaseLicense_differentUser_throwsAccessDeniedException() {
+        License license = licenseService.issueLicense(employee, product);
+
+        assertThrows(AccessDeniedException.class, () ->
+                licenseService.releaseLicense(license.getId(), manager.getId()));
+    }
+
+    @Test
+    void releaseLicense_inactiveUser_throwsInactiveUserException() {
+        License license = licenseService.issueLicense(employee, product);
+        employee.setActive(false);
+        userRepository.save(employee);
+
+        assertThrows(InactiveUserException.class, () ->
+                licenseService.releaseLicense(license.getId(), employee.getId()));
+    }
+
+    @Test
+    void releaseLicense_alreadyReleased_throwsInvalidLicenseStateException() {
+        License license = licenseService.issueLicense(employee, product);
+        licenseService.releaseLicense(license.getId(), employee.getId());
+
+        assertThrows(InvalidLicenseStateException.class, () ->
+                licenseService.releaseLicense(license.getId(), employee.getId()));
+    }
+
+    @Test
+    void releaseLicense_notFound_throwsIllegalArgumentException() {
+        assertThrows(IllegalArgumentException.class, () ->
+                licenseService.releaseLicense(999999L, employee.getId()));
     }
 }

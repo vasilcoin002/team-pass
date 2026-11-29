@@ -34,6 +34,25 @@ public class LicenseService {
 
 
     @Transactional
+    public License getLicenseOrThrow(Long licenseId) {
+        Optional<License> optionalLicense = licenseRepository.findById(licenseId);
+        return optionalLicense.orElseThrow(
+                () -> new IllegalArgumentException("License with id " + licenseId + " not found")
+        );
+    }
+
+    @Transactional
+    public License getActiveLicenseOrThrow(Long licenseId) {
+        License license = getLicenseOrThrow(licenseId);
+
+        if (license.getStatus() != LicenseStatus.ACTIVE) {
+            throw new InvalidLicenseStateException("License must be of status " + LicenseStatus.ACTIVE.name());
+        }
+
+        return license;
+    }
+
+    @Transactional
     public License issueLicense(User user, Product product) {
         if (!user.isActive()) {
             throw new InactiveUserException("User is not active anymore");
@@ -68,7 +87,7 @@ public class LicenseService {
             );
         }
 
-        budget.setSpent(budget.getSpent().add(czkProductCost));
+        budget.allocate(czkProductCost);
         budgetRepository.save(budget);
 
         return licenseRepository.save(
@@ -101,6 +120,34 @@ public class LicenseService {
         }
 
         return issueLicense(manager, product);
+    }
+
+    @Transactional
+    public License releaseLicense(Long licenseId, Long userId) {
+        User user = userService.getActiveUserOrThrow(userId);
+        License license = getLicenseOrThrow(licenseId);
+
+        if (!license.getUser().getId().equals(user.getId())) {
+            throw new AccessDeniedException(
+                    "License with id " + licenseId + " can't be accessed by user " + user.getEmail().value()
+            );
+        }
+
+        if (license.getStatus() != LicenseStatus.ACTIVE) {
+            throw new InvalidLicenseStateException(
+                    "License must be of status " + LicenseStatus.ACTIVE.name() + " to release it"
+            );
+        }
+
+        license.setStatus(LicenseStatus.RELEASED);
+        license.setReleasedAt(LocalDateTime.now());
+
+        DepartmentMonthlyBudget budget = getCurrentDepartmentMonthlyBudgetOrElseGet(user.getDepartment());
+        budget.refund(license.getLockedPrice());
+        budgetRepository.save(budget);
+
+        license = licenseRepository.save(license);
+        return license;
     }
 
     private DepartmentMonthlyBudget getCurrentDepartmentMonthlyBudgetOrElseGet(Department department) {
