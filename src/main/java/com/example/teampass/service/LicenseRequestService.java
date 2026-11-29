@@ -8,6 +8,7 @@ import com.example.teampass.model.product.Product;
 import com.example.teampass.model.user.User;
 import com.example.teampass.repository.LicenseRepository;
 import com.example.teampass.repository.LicenseRequestRepository;
+import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,7 +28,7 @@ public class LicenseRequestService {
 
 
     @Transactional
-    public LicenseRequest requestLicense(Long userId, Long productId, String message) {
+    public LicenseRequest requestLicense(@NonNull Long userId, @NonNull Long productId, String message) {
         User user = userService.getActiveUserOrThrow(userId);
         Product product = productService.getActiveProductOrThrow(productId);
 
@@ -57,9 +58,9 @@ public class LicenseRequestService {
     }
 
     @Transactional
-    public LicenseRequest cancelRequest(Long requestId, Long userId) {
+    public LicenseRequest cancelRequest(@NonNull Long requestId, @NonNull Long userId) {
         User user = userService.getActiveUserOrThrow(userId);
-        LicenseRequest licenseRequest = getLicenseRequestOrThrow(requestId);
+        LicenseRequest licenseRequest = findLicenseRequestOrThrow(requestId);
 
         if (!licenseRequest.getUser().getId().equals(user.getId())) {
             throw new AccessDeniedException(
@@ -80,7 +81,7 @@ public class LicenseRequestService {
     }
 
     @Transactional
-    public LicenseRequest rejectRequest(Long requestId, Long managerId) {
+    public LicenseRequest rejectRequest(@NonNull Long requestId, @NonNull Long managerId) {
         User manager = userService.getActiveManagerOrThrow(managerId);
         LicenseRequest licenseRequest = getPendingRequestForManagerOrThrow(requestId, manager);
 
@@ -91,7 +92,7 @@ public class LicenseRequestService {
     }
 
     @Transactional
-    public LicenseRequest approveRequest(Long requestId, Long managerId) {
+    public LicenseRequest approveRequest(@NonNull Long requestId, @NonNull Long managerId) {
         User manager = userService.getActiveManagerOrThrow(managerId);
         LicenseRequest licenseRequest = getPendingRequestForManagerOrThrow(requestId, manager);
 
@@ -118,15 +119,20 @@ public class LicenseRequestService {
         return licenseRequest;
     }
 
-    private LicenseRequest getLicenseRequestOrThrow(Long requestId) {
+    @Transactional(readOnly = true)
+    public LicenseRequest getLicenseRequestOrThrow(@NonNull Long requestId) {
+        return findLicenseRequestOrThrow(requestId);
+    }
+
+    private LicenseRequest findLicenseRequestOrThrow(@NonNull Long requestId) {
         Optional<LicenseRequest> optionalLicenseRequest = licenseRequestRepository.findById(requestId);
         return optionalLicenseRequest.orElseThrow(
                 () -> new IllegalArgumentException("License request with id " + requestId + " not found")
         );
     }
 
-    private LicenseRequest getPendingRequestForManagerOrThrow(Long requestId, User manager) {
-        LicenseRequest licenseRequest = getLicenseRequestOrThrow(requestId);
+    private LicenseRequest getPendingRequestForManagerOrThrow(@NonNull Long requestId, @NonNull User manager) {
+        LicenseRequest licenseRequest = findLicenseRequestOrThrow(requestId);
 
         if (!manager.getDepartment().equals(licenseRequest.getDepartment())) {
             throw new AccessDeniedException(

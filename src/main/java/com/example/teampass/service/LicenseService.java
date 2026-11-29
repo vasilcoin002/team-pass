@@ -12,6 +12,7 @@ import com.example.teampass.model.user.User;
 import com.example.teampass.repository.DepartmentMonthlyBudgetRepository;
 import com.example.teampass.repository.LicenseRepository;
 import com.example.teampass.repository.LicenseRequestRepository;
+import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,16 +34,16 @@ public class LicenseService {
     private final DepartmentMonthlyBudgetRepository budgetRepository;
 
 
-    @Transactional
-    public License getLicenseOrThrow(Long licenseId) {
+    @Transactional(readOnly = true)
+    public License getLicenseOrThrow(@NonNull Long licenseId) {
         Optional<License> optionalLicense = licenseRepository.findById(licenseId);
         return optionalLicense.orElseThrow(
                 () -> new IllegalArgumentException("License with id " + licenseId + " not found")
         );
     }
 
-    @Transactional
-    public License getActiveLicenseOrThrow(Long licenseId) {
+    @Transactional(readOnly = true)
+    public License getActiveLicenseOrThrow(@NonNull Long licenseId) {
         License license = getLicenseOrThrow(licenseId);
 
         if (license.getStatus() != LicenseStatus.ACTIVE) {
@@ -53,7 +54,7 @@ public class LicenseService {
     }
 
     @Transactional
-    public License issueLicense(User user, Product product) {
+    public License issueLicense(@NonNull User user, @NonNull  Product product) {
         if (!user.isActive()) {
             throw new InactiveUserException("User is not active anymore");
         }
@@ -101,12 +102,12 @@ public class LicenseService {
     }
 
     @Transactional
-    public License issueLicense(LicenseRequest licenseRequest) {
+    public License issueLicense(@NonNull LicenseRequest licenseRequest) {
         return issueLicense(licenseRequest.getUser(), licenseRequest.getProduct());
     }
 
     @Transactional
-    public License acquireLicenseForSelf(Long managerId, Long productId) {
+    public License acquireLicenseForSelf(@NonNull Long managerId, @NonNull Long productId) {
         User manager = userService.getActiveManagerOrThrow(managerId);
         Product product = productService.getActiveProductOrThrow(productId);
 
@@ -123,7 +124,7 @@ public class LicenseService {
     }
 
     @Transactional
-    public License releaseLicense(Long licenseId, Long userId) {
+    public License releaseLicense(@NonNull Long licenseId, @NonNull Long userId) {
         User user = userService.getActiveUserOrThrow(userId);
         License license = getLicenseOrThrow(licenseId);
 
@@ -150,7 +151,7 @@ public class LicenseService {
         return license;
     }
 
-    private DepartmentMonthlyBudget getCurrentDepartmentMonthlyBudgetOrElseGet(Department department) {
+    private DepartmentMonthlyBudget getCurrentDepartmentMonthlyBudgetOrElseGet(@NonNull Department department) {
         LocalDateTime now = LocalDateTime.now();
         Optional<DepartmentMonthlyBudget> optionalBudget
             = budgetRepository.findByDepartmentIdAndBudgetYearAndBudgetMonth(
