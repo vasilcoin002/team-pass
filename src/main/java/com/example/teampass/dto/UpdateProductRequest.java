@@ -12,6 +12,7 @@ public record UpdateProductRequest (
     Integer maxSeatsCount,
     Price price,
     Set<Category> categories,
+    // todo remove attr isActive, because it is now controlled by ProductLifecycleService
     Boolean isActive
 
 ) {

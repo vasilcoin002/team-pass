@@ -15,6 +15,13 @@ public class ProductLifecycleService {
     private final LicenseRequestService licenseRequestService;
 
     @Transactional
+    public void activateProduct(@NonNull Long productId) {
+        Product product = productService.getProductOrThrow(productId);
+        product.setActive(true);
+        productService.save(product);
+    }
+
+    @Transactional
     public void deactivateProduct(@NonNull Long productId) {
         Product product = productService.getActiveProductOrThrow(productId);
 

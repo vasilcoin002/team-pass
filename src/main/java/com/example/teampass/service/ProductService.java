@@ -90,7 +90,6 @@ public class ProductService {
         if (request.price() != null) product.setPrice(request.price());
         if (request.isActive() != null) product.setActive(request.isActive());
 
-        // todo check if the message in exception is correct
         if (request.categories() != null) {
             if (request.categories().isEmpty()) {
                 throw new ProductWithoutCategoryException("Product can't be without category");
@@ -99,6 +98,4 @@ public class ProductService {
             product.setCategories(request.categories());
         }
     }
-
-    // todo add method deleteProduct to orchestra class
 }

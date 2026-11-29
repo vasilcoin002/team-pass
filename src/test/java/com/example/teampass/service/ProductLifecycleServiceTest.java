@@ -174,4 +174,29 @@ class ProductLifecycleServiceTest {
         assertThrows(IllegalArgumentException.class, () ->
                 productLifecycleService.deactivateProduct(999999L));
     }
+
+    @Test
+    void activateProduct_inactiveProduct_setsActiveTrue() {
+        productLifecycleService.deactivateProduct(product.getId());
+        assertFalse(productRepository.findById(product.getId()).orElseThrow().isActive());
+
+        productLifecycleService.activateProduct(product.getId());
+
+        Product reactivated = productRepository.findById(product.getId()).orElseThrow();
+        assertTrue(reactivated.isActive());
+    }
+
+    @Test
+    void activateProduct_alreadyActive_remainsActive() {
+        productLifecycleService.activateProduct(product.getId());
+
+        Product updated = productRepository.findById(product.getId()).orElseThrow();
+        assertTrue(updated.isActive());
+    }
+
+    @Test
+    void activateProduct_notFound_throwsIllegalArgumentException() {
+        assertThrows(IllegalArgumentException.class, () ->
+                productLifecycleService.activateProduct(999999L));
+    }
 }
