@@ -73,6 +73,11 @@ public class ProductService {
         return product;
     }
 
+    @Transactional
+    public Product save(Product product) {
+        return productRepository.save(product);
+    }
+
     private void assignCorrectArgumentsIntoProduct(Product product, UpdateProductRequest request) {
         if (request.name() != null && !Objects.equals(product.getName(), request.name())) {
             if (productRepository.existsByName(request.name())) {

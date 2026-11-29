@@ -19,7 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.Optional;
+import java.util.*;
 
 @Service
 @RequiredArgsConstructor
@@ -51,6 +51,11 @@ public class LicenseService {
         }
 
         return license;
+    }
+
+    @Transactional(readOnly = true)
+    public List<License> getAllProductActiveLicenses(@NonNull Long productId) {
+        return licenseRepository.findAllProductActiveLicenses(productId);
     }
 
     @Transactional
@@ -179,6 +184,37 @@ public class LicenseService {
         DepartmentMonthlyBudget budget = getCurrentDepartmentMonthlyBudgetOrElseGet(license.getUser().getDepartment());
         budget.refund(license.getLockedPrice());
         budgetRepository.save(budget);
+    }
+
+    @Transactional
+    public void revokeAllActiveLicensesForProduct(@NonNull Long productId) {
+        List<License> activeLicenses = getAllProductActiveLicenses(productId);
+
+        // <departmentId, refundAmount>
+        Map<Long, BigDecimal> refundsByDepartmentId = new HashMap<>();
+        Map<Long, Department> departmentsById = new HashMap<>();
+
+        for (License license: activeLicenses) {
+            license.setStatus(LicenseStatus.REVOKED);
+            license.setReleasedAt(LocalDateTime.now());
+
+            Department department = license.getUser().getDepartment();
+            departmentsById.put(department.getId(), department);
+            refundsByDepartmentId.merge(department.getId(), license.getLockedPrice(), BigDecimal::add);
+        }
+        licenseRepository.saveAll(activeLicenses);
+
+        Set<Long> departmentIds = refundsByDepartmentId.keySet();
+        Set<DepartmentMonthlyBudget> budgets = new HashSet<>();
+
+        for (Long departmentId : departmentIds) {
+            Department department = departmentsById.get(departmentId);
+            DepartmentMonthlyBudget budget = getCurrentDepartmentMonthlyBudgetOrElseGet(department);
+            budget.refund(refundsByDepartmentId.get(departmentId));
+            budgets.add(budget);
+        }
+
+        budgetRepository.saveAll(budgets);
     }
 
     private DepartmentMonthlyBudget getCurrentDepartmentMonthlyBudgetOrElseGet(@NonNull Department department) {

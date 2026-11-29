@@ -13,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Optional;
 
 @Service
@@ -81,6 +82,17 @@ public class LicenseRequestService {
     }
 
     @Transactional
+    public void cancelAllPendingRequestsForProduct(Long productId) {
+        List<LicenseRequest> pendingRequests = getAllProductPendingLicenseRequests(productId);
+
+        for (LicenseRequest request : pendingRequests) {
+            request.setStatus(LicenseRequestStatus.CANCELLED);
+        }
+
+        licenseRequestRepository.saveAll(pendingRequests);
+    }
+
+    @Transactional
     public LicenseRequest rejectRequest(@NonNull Long requestId, @NonNull Long managerId) {
         User manager = userService.getActiveManagerOrThrow(managerId);
         LicenseRequest licenseRequest = getPendingRequestForManagerOrThrow(requestId, manager);
@@ -122,6 +134,11 @@ public class LicenseRequestService {
     @Transactional(readOnly = true)
     public LicenseRequest getLicenseRequestOrThrow(@NonNull Long requestId) {
         return findLicenseRequestOrThrow(requestId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<LicenseRequest> getAllProductPendingLicenseRequests(@NonNull Long productId) {
+        return licenseRequestRepository.findAllProductPendingRequests(productId);
     }
 
     private LicenseRequest findLicenseRequestOrThrow(@NonNull Long requestId) {
