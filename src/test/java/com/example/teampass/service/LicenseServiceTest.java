@@ -247,4 +247,90 @@ class LicenseServiceTest {
         assertThrows(IllegalArgumentException.class, () ->
                 licenseService.releaseLicense(999999L, employee.getId()));
     }
+
+    @Test
+    void revokeLicense_sameDepartmentManager_setsRevokedAndRefundsBudget() {
+        License license = licenseService.issueLicense(employee, product);
+
+        License revoked = licenseService.revokeLicense(license.getId(), manager.getId());
+
+        assertEquals(LicenseStatus.REVOKED, revoked.getStatus());
+        assertNotNull(revoked.getReleasedAt());
+
+        LocalDateTime now = LocalDateTime.now();
+        DepartmentMonthlyBudget budget = budgetRepository
+                .findByDepartmentIdAndBudgetYearAndBudgetMonth(department.getId(), now.getYear(), now.getMonthValue())
+                .orElseThrow();
+        assertEquals(0, BigDecimal.ZERO.compareTo(budget.getSpent()));
+    }
+
+    @Test
+    void revokeLicense_freesSeatForAnotherUser() {
+        product.setMaxSeatsCount(1);
+        productRepository.save(product);
+
+        License first = licenseService.issueLicense(employee, product);
+        licenseService.revokeLicense(first.getId(), manager.getId());
+
+        License second = licenseService.acquireLicenseForSelf(manager.getId(), product.getId());
+        assertEquals(LicenseStatus.ACTIVE, second.getStatus());
+    }
+
+    @Test
+    void revokeLicense_differentDepartmentManager_throwsAccessDeniedException() {
+        License license = licenseService.issueLicense(employee, product);
+
+        Department otherDept = new Department();
+        otherDept.setName("Sales");
+        otherDept.setDefaultMonthlyLimit(new BigDecimal("5000.00"));
+        otherDept = departmentRepository.save(otherDept);
+
+        User otherManager = User.builder()
+                .email(new Email("sales.mgr@teampass.test"))
+                .passwordHash("hashed-password")
+                .name("Lucie")
+                .surname("Nova")
+                .personId("MGR-SALES-001")
+                .department(otherDept)
+                .build();
+        otherManager.setRole(Role.DEPARTMENT_MANAGER);
+        otherManager = userRepository.save(otherManager);
+
+        Long otherManagerId = otherManager.getId();
+        assertThrows(AccessDeniedException.class, () ->
+                licenseService.revokeLicense(license.getId(), otherManagerId));
+    }
+
+    @Test
+    void revokeLicense_nonManager_throwsAccessDeniedException() {
+        License license = licenseService.issueLicense(employee, product);
+
+        assertThrows(AccessDeniedException.class, () ->
+                licenseService.revokeLicense(license.getId(), employee.getId()));
+    }
+
+    @Test
+    void revokeLicense_inactiveManager_throwsInactiveUserException() {
+        License license = licenseService.issueLicense(employee, product);
+        manager.setActive(false);
+        userRepository.save(manager);
+
+        assertThrows(InactiveUserException.class, () ->
+                licenseService.revokeLicense(license.getId(), manager.getId()));
+    }
+
+    @Test
+    void revokeLicense_alreadyRevoked_throwsInvalidLicenseStateException() {
+        License license = licenseService.issueLicense(employee, product);
+        licenseService.revokeLicense(license.getId(), manager.getId());
+
+        assertThrows(InvalidLicenseStateException.class, () ->
+                licenseService.revokeLicense(license.getId(), manager.getId()));
+    }
+
+    @Test
+    void revokeLicense_notFound_throwsIllegalArgumentException() {
+        assertThrows(IllegalArgumentException.class, () ->
+                licenseService.revokeLicense(999999L, manager.getId()));
+    }
 }

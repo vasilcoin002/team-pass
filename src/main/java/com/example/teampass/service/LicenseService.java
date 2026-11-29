@@ -143,12 +143,42 @@ public class LicenseService {
         license.setStatus(LicenseStatus.RELEASED);
         license.setReleasedAt(LocalDateTime.now());
 
-        DepartmentMonthlyBudget budget = getCurrentDepartmentMonthlyBudgetOrElseGet(user.getDepartment());
-        budget.refund(license.getLockedPrice());
-        budgetRepository.save(budget);
+        refundBudgetForLicense(license);
 
         license = licenseRepository.save(license);
         return license;
+    }
+
+    @Transactional
+    public License revokeLicense(@NonNull Long licenseId, @NonNull Long managerId) {
+        User manager = userService.getActiveManagerOrThrow(managerId);
+        License license = getLicenseOrThrow(licenseId);
+
+        if (!manager.getDepartment().getId().equals(license.getUser().getDepartment().getId())) {
+            throw new AccessDeniedException(
+                    "Manager has to be from the department " + license.getUser().getDepartment().getName()
+            );
+        }
+
+        if (license.getStatus() != LicenseStatus.ACTIVE) {
+            throw new InvalidLicenseStateException(
+                    "License must be of status " + LicenseStatus.ACTIVE.name() + " to revoke it"
+            );
+        }
+
+        license.setStatus(LicenseStatus.REVOKED);
+        license.setReleasedAt(LocalDateTime.now());
+
+        refundBudgetForLicense(license);
+
+        license = licenseRepository.save(license);
+        return license;
+    }
+
+    private void refundBudgetForLicense(@NonNull License license) {
+        DepartmentMonthlyBudget budget = getCurrentDepartmentMonthlyBudgetOrElseGet(license.getUser().getDepartment());
+        budget.refund(license.getLockedPrice());
+        budgetRepository.save(budget);
     }
 
     private DepartmentMonthlyBudget getCurrentDepartmentMonthlyBudgetOrElseGet(@NonNull Department department) {
@@ -168,5 +198,4 @@ public class LicenseService {
                 )
         );
     }
-
 }
