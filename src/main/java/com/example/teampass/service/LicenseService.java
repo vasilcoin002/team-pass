@@ -219,6 +219,39 @@ public class LicenseService {
         licenseRepository.saveAll(activeLicenses);
     }
 
+    @Transactional
+    public void revalueCurrentMonthCosts() {
+        List<License> licenses = licenseRepository.findAllActiveLicenses();
+
+        Map<Long, BigDecimal> czkPriceByProductId = new HashMap<>();
+        Map<Long, BigDecimal> costsByDepartmentId = new HashMap<>();
+        Map<Long, DepartmentMonthlyBudget> budgetsByDepartmentId = new HashMap<>();
+
+        for (License license : licenses) {
+            Product product = license.getProduct();
+            if (!czkPriceByProductId.containsKey(product.getId())) {
+                czkPriceByProductId.put(product.getId(), exchangeRateService.convertToCzk(product.getPrice()));
+            }
+            BigDecimal productCzkPrice = czkPriceByProductId.get(product.getId());
+            license.setLockedPrice(productCzkPrice);
+
+            Department department = license.getUser().getDepartment();
+            costsByDepartmentId.merge(department.getId(), productCzkPrice, BigDecimal::add);
+
+            budgetsByDepartmentId.putIfAbsent(
+                    department.getId(),
+                    getCurrentDepartmentMonthlyBudgetOrElseGet(department)
+            );
+        }
+
+        for (DepartmentMonthlyBudget budget : budgetsByDepartmentId.values()) {
+            budget.setSpent(costsByDepartmentId.get(budget.getDepartment().getId()));
+        }
+
+        budgetRepository.saveAll(budgetsByDepartmentId.values());
+        licenseRepository.saveAll(licenses);
+    }
+
     private DepartmentMonthlyBudget getCurrentDepartmentMonthlyBudgetOrElseGet(@NonNull Department department) {
         LocalDateTime now = LocalDateTime.now();
         Optional<DepartmentMonthlyBudget> optionalBudget

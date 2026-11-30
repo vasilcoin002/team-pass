@@ -64,4 +64,10 @@ public interface LicenseRepository extends JpaRepository<License, Long> {
           AND l.status = com.example.teampass.model.license.LicenseStatus.ACTIVE
     """)
     List<License> findAllProductActiveLicenses(@Param("productId") Long productId);
+
+    @Query("""
+        SELECT l FROM License l
+        WHERE l.status = com.example.teampass.model.license.LicenseStatus.ACTIVE
+    """)
+    List<License> findAllActiveLicenses();
 }
