@@ -465,4 +465,106 @@ class LicenseServiceTest {
         assertEquals(0, BigDecimal.ZERO.compareTo(firstBudget.getSpent()));
         assertEquals(0, new BigDecimal("250.00").compareTo(secondBudget.getSpent()));
     }
+
+    @Test
+    void revalueCurrentMonthCosts_noActiveLicenses_doesNothing() {
+        licenseService.revalueCurrentMonthCosts();
+
+        LocalDateTime now = LocalDateTime.now();
+        assertTrue(budgetRepository
+                .findByDepartmentIdAndBudgetYearAndBudgetMonth(department.getId(), now.getYear(), now.getMonthValue())
+                .isEmpty());
+    }
+
+    @Test
+    void revalueCurrentMonthCosts_activeLicensesAcrossDepartments_updatesLockedPriceAndCurrentBudgetsOnly() {
+        Department secondDept = new Department();
+        secondDept.setName("Design");
+        secondDept.setDefaultMonthlyLimit(new BigDecimal("10000.00"));
+        secondDept = departmentRepository.save(secondDept);
+
+        User secondDeptUser = User.builder()
+                .email(new Email("design.reval@teampass.test"))
+                .passwordHash("hashed-password")
+                .name("Anna")
+                .surname("Kralova")
+                .personId("DES-REV-001")
+                .department(secondDept)
+                .build();
+        secondDeptUser = userRepository.save(secondDeptUser);
+
+        DepartmentMonthlyBudget historicalBudget = DepartmentMonthlyBudget.builder()
+                .department(department)
+                .limit(new BigDecimal("10000.00"))
+                .spent(new BigDecimal("500.00"))
+                .build();
+        historicalBudget.setBudgetYear(2025);
+        historicalBudget.setBudgetMonth(1);
+        historicalBudget = budgetRepository.save(historicalBudget);
+
+        License activeEng = licenseRepository.save(License.builder()
+                .user(employee)
+                .product(product)
+                .lockedPrice(new BigDecimal("500.00"))
+                .status(LicenseStatus.ACTIVE)
+                .build());
+        License releasedEng = licenseRepository.save(License.builder()
+                .user(manager)
+                .product(product)
+                .lockedPrice(new BigDecimal("500.00"))
+                .status(LicenseStatus.RELEASED)
+                .build());
+        License activeDesign = licenseRepository.save(License.builder()
+                .user(secondDeptUser)
+                .product(product)
+                .lockedPrice(new BigDecimal("500.00"))
+                .status(LicenseStatus.ACTIVE)
+                .build());
+
+        licenseService.revalueCurrentMonthCosts();
+
+        assertEquals(0, new BigDecimal("625.00").compareTo(
+                licenseRepository.findById(activeEng.getId()).orElseThrow().getLockedPrice()));
+        assertEquals(0, new BigDecimal("625.00").compareTo(
+                licenseRepository.findById(activeDesign.getId()).orElseThrow().getLockedPrice()));
+        assertEquals(0, new BigDecimal("500.00").compareTo(
+                licenseRepository.findById(releasedEng.getId()).orElseThrow().getLockedPrice()));
+
+        LocalDateTime now = LocalDateTime.now();
+        DepartmentMonthlyBudget currentEngBudget = budgetRepository
+                .findByDepartmentIdAndBudgetYearAndBudgetMonth(department.getId(), now.getYear(), now.getMonthValue())
+                .orElseThrow();
+        DepartmentMonthlyBudget currentDesignBudget = budgetRepository
+                .findByDepartmentIdAndBudgetYearAndBudgetMonth(secondDept.getId(), now.getYear(), now.getMonthValue())
+                .orElseThrow();
+        DepartmentMonthlyBudget unchangedHistorical = budgetRepository
+                .findById(historicalBudget.getId())
+                .orElseThrow();
+
+        assertEquals(0, new BigDecimal("625.00").compareTo(currentEngBudget.getSpent()));
+        assertEquals(0, new BigDecimal("625.00").compareTo(currentDesignBudget.getSpent()));
+        assertEquals(0, new BigDecimal("500.00").compareTo(unchangedHistorical.getSpent()));
+    }
+
+    @Test
+    void revalueCurrentMonthCosts_revaluedCostExceedsLimit_stillUpdatesSpent() {
+        DepartmentMonthlyBudget currentBudget = budgetRepository.save(DepartmentMonthlyBudget.builder()
+                .department(department)
+                .limit(new BigDecimal("550.00"))
+                .spent(new BigDecimal("500.00"))
+                .build());
+
+        licenseRepository.save(License.builder()
+                .user(employee)
+                .product(product)
+                .lockedPrice(new BigDecimal("500.00"))
+                .status(LicenseStatus.ACTIVE)
+                .build());
+
+        licenseService.revalueCurrentMonthCosts();
+
+        DepartmentMonthlyBudget updated = budgetRepository.findById(currentBudget.getId()).orElseThrow();
+        assertEquals(0, new BigDecimal("625.00").compareTo(updated.getSpent()));
+        assertTrue(updated.getSpent().compareTo(updated.getLimit()) > 0);
+    }
 }

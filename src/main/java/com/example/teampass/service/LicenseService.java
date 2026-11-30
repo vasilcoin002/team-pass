@@ -221,35 +221,38 @@ public class LicenseService {
 
     @Transactional
     public void revalueCurrentMonthCosts() {
-        List<License> licenses = licenseRepository.findAllActiveLicenses();
+        List<License> activeLicenses = licenseRepository.findAllActiveLicenses();
+        if (activeLicenses.isEmpty()) {
+            return;
+        }
 
         Map<Long, BigDecimal> czkPriceByProductId = new HashMap<>();
         Map<Long, BigDecimal> costsByDepartmentId = new HashMap<>();
-        Map<Long, DepartmentMonthlyBudget> budgetsByDepartmentId = new HashMap<>();
+        Map<Long, Department> departmentsById = new HashMap<>();
 
-        for (License license : licenses) {
+        for (License license : activeLicenses) {
             Product product = license.getProduct();
-            if (!czkPriceByProductId.containsKey(product.getId())) {
-                czkPriceByProductId.put(product.getId(), exchangeRateService.convertToCzk(product.getPrice()));
-            }
-            BigDecimal productCzkPrice = czkPriceByProductId.get(product.getId());
+            BigDecimal productCzkPrice = czkPriceByProductId.computeIfAbsent(
+                    product.getId(),
+                    id -> exchangeRateService.convertToCzk(product.getPrice())
+            );
             license.setLockedPrice(productCzkPrice);
 
             Department department = license.getUser().getDepartment();
+            departmentsById.putIfAbsent(department.getId(), department);
             costsByDepartmentId.merge(department.getId(), productCzkPrice, BigDecimal::add);
-
-            budgetsByDepartmentId.putIfAbsent(
-                    department.getId(),
-                    getCurrentDepartmentMonthlyBudgetOrElseGet(department)
-            );
         }
 
-        for (DepartmentMonthlyBudget budget : budgetsByDepartmentId.values()) {
-            budget.setSpent(costsByDepartmentId.get(budget.getDepartment().getId()));
+        Set<DepartmentMonthlyBudget> updatedBudgets = new HashSet<>();
+        for (Map.Entry<Long, BigDecimal> entry : costsByDepartmentId.entrySet()) {
+            Department department = departmentsById.get(entry.getKey());
+            DepartmentMonthlyBudget budget = getCurrentDepartmentMonthlyBudgetOrElseGet(department);
+            budget.setSpent(entry.getValue());
+            updatedBudgets.add(budget);
         }
 
-        budgetRepository.saveAll(budgetsByDepartmentId.values());
-        licenseRepository.saveAll(licenses);
+        budgetRepository.saveAll(updatedBudgets);
+        licenseRepository.saveAll(activeLicenses);
     }
 
     private DepartmentMonthlyBudget getCurrentDepartmentMonthlyBudgetOrElseGet(@NonNull Department department) {
