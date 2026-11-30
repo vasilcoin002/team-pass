@@ -145,10 +145,10 @@ public class LicenseService {
             );
         }
 
+        refundBudgetForLicense(license);
+
         license.setStatus(LicenseStatus.RELEASED);
         license.setReleasedAt(LocalDateTime.now());
-
-        refundBudgetForLicense(license);
 
         license = licenseRepository.save(license);
         return license;
@@ -171,10 +171,10 @@ public class LicenseService {
             );
         }
 
+        refundBudgetForLicense(license);
+
         license.setStatus(LicenseStatus.REVOKED);
         license.setReleasedAt(LocalDateTime.now());
-
-        refundBudgetForLicense(license);
 
         license = licenseRepository.save(license);
         return license;
@@ -194,20 +194,15 @@ public class LicenseService {
         Map<Long, BigDecimal> refundsByDepartmentId = new HashMap<>();
         Map<Long, Department> departmentsById = new HashMap<>();
 
-        for (License license: activeLicenses) {
-            license.setStatus(LicenseStatus.REVOKED);
-            license.setReleasedAt(LocalDateTime.now());
-
+        for (License license : activeLicenses) {
             Department department = license.getUser().getDepartment();
-            departmentsById.put(department.getId(), department);
+            departmentsById.putIfAbsent(department.getId(), department);
             refundsByDepartmentId.merge(department.getId(), license.getLockedPrice(), BigDecimal::add);
         }
-        licenseRepository.saveAll(activeLicenses);
 
-        Set<Long> departmentIds = refundsByDepartmentId.keySet();
         Set<DepartmentMonthlyBudget> budgets = new HashSet<>();
 
-        for (Long departmentId : departmentIds) {
+        for (Long departmentId : refundsByDepartmentId.keySet()) {
             Department department = departmentsById.get(departmentId);
             DepartmentMonthlyBudget budget = getCurrentDepartmentMonthlyBudgetOrElseGet(department);
             budget.refund(refundsByDepartmentId.get(departmentId));
@@ -215,6 +210,13 @@ public class LicenseService {
         }
 
         budgetRepository.saveAll(budgets);
+
+        LocalDateTime now = LocalDateTime.now();
+        for (License license : activeLicenses) {
+            license.setStatus(LicenseStatus.REVOKED);
+            license.setReleasedAt(now);
+        }
+        licenseRepository.saveAll(activeLicenses);
     }
 
     private DepartmentMonthlyBudget getCurrentDepartmentMonthlyBudgetOrElseGet(@NonNull Department department) {
@@ -229,7 +231,7 @@ public class LicenseService {
                         DepartmentMonthlyBudget.builder()
                                 .department(department)
                                 .limit(department.getDefaultMonthlyLimit())
-                                .spent(BigDecimal.ZERO)
+                                .spent(licenseRepository.sumActiveLockedPriceByDepartmentId(department.getId()))
                         .build()
                 )
         );

@@ -333,4 +333,136 @@ class LicenseServiceTest {
         assertThrows(IllegalArgumentException.class, () ->
                 licenseService.revokeLicense(999999L, manager.getId()));
     }
+
+    @Test
+    void issueLicense_newMonthWithExistingActiveLicense_initializesBudgetSpentFromActiveLicenses() {
+        Product secondProduct = new Product();
+        secondProduct.setName("Figma");
+        secondProduct.setMaxSeatsCount(5);
+        secondProduct.setPrice(new Price(Currency.EUR, new BigDecimal("10.00")));
+        secondProduct.setActive(true);
+        secondProduct = productRepository.save(secondProduct);
+
+        licenseRepository.save(License.builder()
+                .user(employee)
+                .product(product)
+                .lockedPrice(new BigDecimal("625.00"))
+                .status(LicenseStatus.ACTIVE)
+                .build());
+        licenseRepository.save(License.builder()
+                .user(employee)
+                .product(secondProduct)
+                .lockedPrice(new BigDecimal("250.00"))
+                .status(LicenseStatus.RELEASED)
+                .build());
+
+        licenseService.acquireLicenseForSelf(manager.getId(), product.getId());
+
+        LocalDateTime now = LocalDateTime.now();
+        DepartmentMonthlyBudget budget = budgetRepository
+                .findByDepartmentIdAndBudgetYearAndBudgetMonth(department.getId(), now.getYear(), now.getMonthValue())
+                .orElseThrow();
+        assertEquals(0, new BigDecimal("1250.00").compareTo(budget.getSpent()));
+    }
+
+    @Test
+    void releaseLicense_newMonthWithExistingActiveLicense_initializesBudgetAndRefundsToZero() {
+        License existing = licenseRepository.save(License.builder()
+                .user(employee)
+                .product(product)
+                .lockedPrice(new BigDecimal("625.00"))
+                .status(LicenseStatus.ACTIVE)
+                .build());
+
+        License released = licenseService.releaseLicense(existing.getId(), employee.getId());
+
+        assertEquals(LicenseStatus.RELEASED, released.getStatus());
+        LocalDateTime now = LocalDateTime.now();
+        DepartmentMonthlyBudget budget = budgetRepository
+                .findByDepartmentIdAndBudgetYearAndBudgetMonth(department.getId(), now.getYear(), now.getMonthValue())
+                .orElseThrow();
+        assertEquals(0, BigDecimal.ZERO.compareTo(budget.getSpent()));
+    }
+
+    @Test
+    void revokeLicense_newMonthWithExistingActiveLicense_initializesBudgetAndRefundsToZero() {
+        License existing = licenseRepository.save(License.builder()
+                .user(employee)
+                .product(product)
+                .lockedPrice(new BigDecimal("625.00"))
+                .status(LicenseStatus.ACTIVE)
+                .build());
+
+        License revoked = licenseService.revokeLicense(existing.getId(), manager.getId());
+
+        assertEquals(LicenseStatus.REVOKED, revoked.getStatus());
+        LocalDateTime now = LocalDateTime.now();
+        DepartmentMonthlyBudget budget = budgetRepository
+                .findByDepartmentIdAndBudgetYearAndBudgetMonth(department.getId(), now.getYear(), now.getMonthValue())
+                .orElseThrow();
+        assertEquals(0, BigDecimal.ZERO.compareTo(budget.getSpent()));
+    }
+
+    @Test
+    void revokeAllActiveLicensesForProduct_newMonthWithExistingActiveLicensesAcrossDepartments_initializesBudgetsAndRefunds() {
+        Department secondDept = new Department();
+        secondDept.setName("Design");
+        secondDept.setDefaultMonthlyLimit(new BigDecimal("10000.00"));
+        secondDept = departmentRepository.save(secondDept);
+
+        User secondDeptUser = User.builder()
+                .email(new Email("design.user@teampass.test"))
+                .passwordHash("hashed-password")
+                .name("Anna")
+                .surname("Kralova")
+                .personId("DES-NEW-001")
+                .department(secondDept)
+                .build();
+        secondDeptUser = userRepository.save(secondDeptUser);
+
+        Product otherProduct = new Product();
+        otherProduct.setName("Figma");
+        otherProduct.setMaxSeatsCount(5);
+        otherProduct.setPrice(new Price(Currency.EUR, new BigDecimal("10.00")));
+        otherProduct.setActive(true);
+        otherProduct = productRepository.save(otherProduct);
+
+        licenseRepository.save(License.builder()
+                .user(employee)
+                .product(product)
+                .lockedPrice(new BigDecimal("625.00"))
+                .status(LicenseStatus.ACTIVE)
+                .build());
+        licenseRepository.save(License.builder()
+                .user(manager)
+                .product(product)
+                .lockedPrice(new BigDecimal("625.00"))
+                .status(LicenseStatus.ACTIVE)
+                .build());
+        licenseRepository.save(License.builder()
+                .user(secondDeptUser)
+                .product(product)
+                .lockedPrice(new BigDecimal("625.00"))
+                .status(LicenseStatus.ACTIVE)
+                .build());
+        licenseRepository.save(License.builder()
+                .user(secondDeptUser)
+                .product(otherProduct)
+                .lockedPrice(new BigDecimal("250.00"))
+                .status(LicenseStatus.ACTIVE)
+                .build());
+
+        licenseService.revokeAllActiveLicensesForProduct(product.getId());
+
+        LocalDateTime now = LocalDateTime.now();
+        DepartmentMonthlyBudget firstBudget = budgetRepository
+                .findByDepartmentIdAndBudgetYearAndBudgetMonth(department.getId(), now.getYear(), now.getMonthValue())
+                .orElseThrow();
+        DepartmentMonthlyBudget secondBudget = budgetRepository
+                .findByDepartmentIdAndBudgetYearAndBudgetMonth(secondDept.getId(), now.getYear(), now.getMonthValue())
+                .orElseThrow();
+
+        assertEquals(0, BigDecimal.ZERO.compareTo(firstBudget.getSpent()));
+        assertEquals(0, new BigDecimal("250.00").compareTo(secondBudget.getSpent()));
+    }
 }

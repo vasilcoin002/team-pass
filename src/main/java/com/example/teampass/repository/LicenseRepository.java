@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
@@ -16,6 +17,13 @@ public interface LicenseRepository extends JpaRepository<License, Long> {
     long countByProductIdAndStatus(Long productId, LicenseStatus status);
     boolean existsByUserIdAndProductIdAndStatus(
             Long userId, Long productId, LicenseStatus status);
+
+    @Query("""
+        SELECT COALESCE(SUM(l.lockedPrice), 0) FROM License l
+        WHERE l.user.department.id = :departmentId
+          AND l.status = com.example.teampass.model.license.LicenseStatus.ACTIVE
+    """)
+    BigDecimal sumActiveLockedPriceByDepartmentId(@Param("departmentId") Long departmentId);
 
     @Query("""
         SELECT l FROM License l
