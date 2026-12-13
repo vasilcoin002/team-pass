@@ -180,6 +180,28 @@ public class LicenseService {
         return license;
     }
 
+    @Transactional
+    public void revokeAllActiveLicensesForUser(@NonNull Long userId) {
+        User user = userService.getActiveUserOrThrow(userId);
+
+        List<License> activeLicenses = licenseRepository.findAllUserActiveLicenses(userId);
+        if (activeLicenses.isEmpty()) return;
+
+        BigDecimal totalExpenses = activeLicenses.stream()
+                .map(License::getLockedPrice)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        DepartmentMonthlyBudget budget = getCurrentDepartmentMonthlyBudgetOrElseGet(user.getDepartment());
+        budget.refund(totalExpenses);
+        budgetRepository.save(budget);
+
+        LocalDateTime now = LocalDateTime.now();
+        activeLicenses.forEach(license -> {
+            license.setStatus(LicenseStatus.REVOKED);
+            license.setReleasedAt(now);
+        });
+        licenseRepository.saveAll(activeLicenses);
+    }
+
     private void refundBudgetForLicense(@NonNull License license) {
         DepartmentMonthlyBudget budget = getCurrentDepartmentMonthlyBudgetOrElseGet(license.getUser().getDepartment());
         budget.refund(license.getLockedPrice());

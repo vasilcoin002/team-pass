@@ -82,6 +82,15 @@ public class LicenseRequestService {
     }
 
     @Transactional
+    public void cancelAllPendingRequestsForUser(@NonNull Long userId) {
+        List<LicenseRequest> pendingRequests = licenseRequestRepository.findAllUserPendingRequests(userId);
+        if (pendingRequests.isEmpty()) return;
+        pendingRequests.forEach(request -> {request.setStatus(LicenseRequestStatus.CANCELLED);});
+
+        licenseRequestRepository.saveAll(pendingRequests);
+    }
+
+    @Transactional
     public void cancelAllPendingRequestsForProduct(Long productId) {
         List<LicenseRequest> pendingRequests = getAllProductPendingLicenseRequests(productId);
 

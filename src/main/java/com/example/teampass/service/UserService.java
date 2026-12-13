@@ -49,6 +49,11 @@ public class UserService {
         return manager;
     }
 
+    @Transactional
+    public User save(@NonNull User user) {
+        return userRepository.save(user);
+    }
+
 //    @Transactional
 //    public User createUser(@NonNull CreateUserRequest request) {
 //        if (userRepository.existsByEmailValue(request.email())) {

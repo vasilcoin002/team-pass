@@ -29,6 +29,17 @@ public interface LicenseRequestRepository extends JpaRepository<LicenseRequest, 
 
     @Query("""
         SELECT lr FROM LicenseRequest lr
+        WHERE lr.user.id = :userId
+          AND lr.product.id = :productId
+          AND lr.status = com.example.teampass.model.license.LicenseRequestStatus.PENDING
+    """)
+    Optional<LicenseRequest> findUserPendingRequest(
+            @Param("userId") Long userId,
+            @Param("productId") Long productId
+    );
+
+    @Query("""
+        SELECT lr FROM LicenseRequest lr
         WHERE lr.user.email.value = :email
         AND lr.status = com.example.teampass.model.license.LicenseRequestStatus.PENDING
     """)

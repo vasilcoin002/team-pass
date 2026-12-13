@@ -38,10 +38,28 @@ public interface LicenseRepository extends JpaRepository<License, Long> {
 
     @Query("""
         SELECT l FROM License l
+        WHERE l.user.id = :userId
+          AND l.product.id = :productId
+          AND l.status = com.example.teampass.model.license.LicenseStatus.ACTIVE
+    """)
+    Optional<License> findUserActiveLicense(
+            @Param("userId") Long userId,
+            @Param("productId") Long productId
+    );
+
+    @Query("""
+        SELECT l FROM License l
         WHERE l.user.email.value = :email
           AND l.status = com.example.teampass.model.license.LicenseStatus.ACTIVE
     """)
     List<License> findAllUserActiveLicenses(@Param("email") String userEmail);
+
+    @Query("""
+        SELECT l FROM License l
+        WHERE l.user.id = :userId
+          AND l.status = com.example.teampass.model.license.LicenseStatus.ACTIVE
+    """)
+    List<License> findAllUserActiveLicenses(@Param("userId") Long userId);
 
 
     @Query("""
