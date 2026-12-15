@@ -91,7 +91,7 @@ public class LicenseRequestService {
     }
 
     @Transactional
-    public void cancelAllPendingRequestsForProduct(Long productId) {
+    public void cancelAllPendingRequestsForProduct(@NonNull Long productId) {
         List<LicenseRequest> pendingRequests = getAllProductPendingLicenseRequests(productId);
 
         for (LicenseRequest request : pendingRequests) {

@@ -1,6 +1,7 @@
 package com.example.teampass.service;
 
 import com.example.teampass.exception.InactiveUserException;
+import com.example.teampass.exception.InsufficientBudgetException;
 import com.example.teampass.model.department.Department;
 import com.example.teampass.model.department.DepartmentMonthlyBudget;
 import com.example.teampass.model.license.License;
@@ -165,5 +166,104 @@ class UserLifecycleServiceTest {
     void offboardUser_notFound_throwsIllegalArgumentException() {
         assertThrows(IllegalArgumentException.class, () ->
                 userLifecycleService.offboardUser(999999L));
+    }
+
+    @Test
+    void transferUser_withActiveLicensesAndPendingRequests_movesDepartmentTransfersBudgetsAndCancelsPending() {
+        Department design = new Department();
+        design.setName("Design");
+        design.setDefaultMonthlyLimit(new BigDecimal("10000.00"));
+        design = departmentRepository.save(design);
+
+        License active1 = licenseService.issueLicense(employee, jetbrains); // 625.00
+        License active2 = licenseService.issueLicense(employee, figma);     // 375.00
+
+        License released = licenseService.issueLicense(employee, github);   // 440.00, then released
+        licenseService.releaseLicense(released.getId(), employee.getId());
+
+        LicenseRequest pendingRequest = licenseRequestService.requestLicense(
+                employee.getId(), aws.getId(), "Need AWS");
+        LicenseRequest deniedRequest = licenseRequestService.requestLicense(
+                employee.getId(), github.getId(), "Need GitHub again");
+        licenseRequestService.rejectRequest(deniedRequest.getId(), manager.getId());
+
+        userLifecycleService.transferUser(employee.getId(), design.getId());
+
+        User updatedUser = userRepository.findById(employee.getId()).orElseThrow();
+        assertEquals(design.getId(), updatedUser.getDepartment().getId());
+
+        assertEquals(LicenseStatus.ACTIVE, licenseRepository.findById(active1.getId()).orElseThrow().getStatus());
+        assertEquals(LicenseStatus.ACTIVE, licenseRepository.findById(active2.getId()).orElseThrow().getStatus());
+        assertEquals(LicenseStatus.RELEASED, licenseRepository.findById(released.getId()).orElseThrow().getStatus());
+
+        assertEquals(LicenseRequestStatus.CANCELLED,
+                licenseRequestRepository.findById(pendingRequest.getId()).orElseThrow().getStatus());
+        assertEquals(LicenseRequestStatus.DENIED,
+                licenseRequestRepository.findById(deniedRequest.getId()).orElseThrow().getStatus());
+
+        LocalDateTime now = LocalDateTime.now();
+        DepartmentMonthlyBudget sourceBudget = budgetRepository
+                .findByDepartmentIdAndBudgetYearAndBudgetMonth(engineering.getId(), now.getYear(), now.getMonthValue())
+                .orElseThrow();
+        DepartmentMonthlyBudget targetBudget = budgetRepository
+                .findByDepartmentIdAndBudgetYearAndBudgetMonth(design.getId(), now.getYear(), now.getMonthValue())
+                .orElseThrow();
+
+        assertEquals(0, BigDecimal.ZERO.compareTo(sourceBudget.getSpent()));
+        assertEquals(0, new BigDecimal("1000.00").compareTo(targetBudget.getSpent()));
+    }
+
+    @Test
+    void transferUser_noActiveLicenses_movesDepartmentCleanly() {
+        Department design = new Department();
+        design.setName("Design");
+        design.setDefaultMonthlyLimit(new BigDecimal("5000.00"));
+        design = departmentRepository.save(design);
+
+        userLifecycleService.transferUser(employee.getId(), design.getId());
+
+        User updatedUser = userRepository.findById(employee.getId()).orElseThrow();
+        assertEquals(design.getId(), updatedUser.getDepartment().getId());
+    }
+
+    @Test
+    void transferUser_insufficientTargetBudget_throwsInsufficientBudgetException() {
+        Department lowBudgetDept = new Department();
+        lowBudgetDept.setName("LowBudget");
+        lowBudgetDept.setDefaultMonthlyLimit(new BigDecimal("100.00"));
+        lowBudgetDept = departmentRepository.save(lowBudgetDept);
+
+        licenseService.issueLicense(employee, jetbrains); // 625.00
+
+        Long targetDeptId = lowBudgetDept.getId();
+        assertThrows(InsufficientBudgetException.class, () ->
+                userLifecycleService.transferUser(employee.getId(), targetDeptId));
+    }
+
+    @Test
+    void transferUser_sameDepartment_throwsIllegalArgumentException() {
+        assertThrows(IllegalArgumentException.class, () ->
+                userLifecycleService.transferUser(employee.getId(), engineering.getId()));
+    }
+
+    @Test
+    void transferUser_inactiveUser_throwsInactiveUserException() {
+        Department design = new Department();
+        design.setName("Design");
+        design.setDefaultMonthlyLimit(new BigDecimal("5000.00"));
+        design = departmentRepository.save(design);
+
+        employee.setActive(false);
+        userRepository.save(employee);
+
+        Long targetDeptId = design.getId();
+        assertThrows(InactiveUserException.class, () ->
+                userLifecycleService.transferUser(employee.getId(), targetDeptId));
+    }
+
+    @Test
+    void transferUser_targetDepartmentNotFound_throwsIllegalArgumentException() {
+        assertThrows(IllegalArgumentException.class, () ->
+                userLifecycleService.transferUser(employee.getId(), 999999L));
     }
 }

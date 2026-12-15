@@ -202,6 +202,26 @@ public class LicenseService {
         licenseRepository.saveAll(activeLicenses);
     }
 
+    @Transactional
+    public void transferAllUserLicensesCostToDepartment(@NonNull User user, @NonNull Department targetDepartment) {
+        List<License> licenses = licenseRepository.findAllUserActiveLicenses(user.getId());
+
+        if (licenses.isEmpty()) return;
+
+        BigDecimal totalCost = BigDecimal.ZERO;
+        for (License license : licenses) {
+            totalCost = totalCost.add(license.getLockedPrice());
+        }
+
+        DepartmentMonthlyBudget currDepartmentBudget = getCurrentDepartmentMonthlyBudgetOrElseGet(user.getDepartment());
+        currDepartmentBudget.refund(totalCost);
+
+        DepartmentMonthlyBudget targetDepartmentBudget = getCurrentDepartmentMonthlyBudgetOrElseGet(targetDepartment);
+        targetDepartmentBudget.allocate(totalCost);
+        budgetRepository.save(currDepartmentBudget);
+        budgetRepository.save(targetDepartmentBudget);
+    }
+
     private void refundBudgetForLicense(@NonNull License license) {
         DepartmentMonthlyBudget budget = getCurrentDepartmentMonthlyBudgetOrElseGet(license.getUser().getDepartment());
         budget.refund(license.getLockedPrice());

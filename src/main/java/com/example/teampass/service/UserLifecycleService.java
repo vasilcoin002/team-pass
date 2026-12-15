@@ -1,5 +1,6 @@
 package com.example.teampass.service;
 
+import com.example.teampass.model.department.Department;
 import com.example.teampass.model.license.LicenseRequest;
 import com.example.teampass.model.license.LicenseRequestStatus;
 import com.example.teampass.model.user.User;
@@ -27,6 +28,22 @@ public class UserLifecycleService {
         licenseRequestService.cancelAllPendingRequestsForUser(userId);
 
         user.setActive(false);
+        userService.save(user);
+    }
+
+    @Transactional
+    public void transferUser(@NonNull Long userId, @NonNull Long targetDepartmentId) {
+        User user = userService.getActiveUserOrThrow(userId);
+        Department department = departmentService.getDepartmentOrThrow(targetDepartmentId);
+
+        if (user.getDepartment().getId().equals(department.getId())) {
+            throw new IllegalArgumentException("User is already in department " + department.getName());
+        }
+
+        licenseService.transferAllUserLicensesCostToDepartment(user, department);
+        licenseRequestService.cancelAllPendingRequestsForUser(userId);
+
+        user.setDepartment(department);
         userService.save(user);
     }
 }
