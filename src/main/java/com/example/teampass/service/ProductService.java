@@ -1,6 +1,7 @@
 package com.example.teampass.service;
 
 import com.example.teampass.dto.CreateProductRequest;
+import com.example.teampass.dto.ProductFilter;
 import com.example.teampass.dto.UpdateProductRequest;
 import com.example.teampass.exception.AlreadyExistsException;
 import com.example.teampass.exception.InactiveProductException;
@@ -12,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -39,6 +41,11 @@ public class ProductService {
         return optionalProduct.orElseThrow(
                 () -> new IllegalArgumentException("Product with id: " + productId + " not found")
         );
+    }
+
+    @Transactional(readOnly = true)
+    public List<Product> findAllByFilter(ProductFilter filter) {
+        return productRepository.findByFilter(filter);
     }
 
     @Transactional

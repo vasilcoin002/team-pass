@@ -1,16 +1,25 @@
 package com.example.teampass.service;
 
 import com.example.teampass.dto.CreateProductRequest;
+import com.example.teampass.dto.ProductFilter;
 import com.example.teampass.dto.UpdateProductRequest;
 import com.example.teampass.exception.AlreadyExistsException;
 import com.example.teampass.exception.InactiveProductException;
 import com.example.teampass.exception.ProductWithoutCategoryException;
+import com.example.teampass.model.department.Department;
+import com.example.teampass.model.license.License;
+import com.example.teampass.model.license.LicenseStatus;
 import com.example.teampass.model.product.Category;
 import com.example.teampass.model.product.Currency;
 import com.example.teampass.model.product.Price;
 import com.example.teampass.model.product.Product;
+import com.example.teampass.model.user.Email;
+import com.example.teampass.model.user.User;
 import com.example.teampass.repository.CategoryRepository;
+import com.example.teampass.repository.DepartmentRepository;
+import com.example.teampass.repository.LicenseRepository;
 import com.example.teampass.repository.ProductRepository;
+import com.example.teampass.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -35,6 +45,15 @@ class ProductServiceTest {
 
     @Autowired
     private CategoryRepository categoryRepository;
+
+    @Autowired
+    private DepartmentRepository departmentRepository;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private LicenseRepository licenseRepository;
 
     private Category ideCategory;
     private Category cloudCategory;
@@ -262,5 +281,151 @@ class ProductServiceTest {
                 productService.updateProduct(999999L, new UpdateProductRequest(
                         "Anything", null, null, null, null
                 )));
+    }
+
+    @Test
+    void findAllByFilter_nullOrEmptyFilter_returnsAllProducts() {
+        productService.createProduct(new CreateProductRequest(
+                "IntelliJ", null, 10,
+                new Price(Currency.EUR, new BigDecimal("20.00")),
+                new HashSet<>(Set.of(ideCategory))
+        ));
+        productService.createProduct(new CreateProductRequest(
+                "AWS", null, null,
+                new Price(Currency.USD, new BigDecimal("100.00")),
+                new HashSet<>(Set.of(cloudCategory))
+        ));
+
+        assertEquals(2, productService.findAllByFilter(null).size());
+        assertEquals(2, productService.findAllByFilter(
+                new ProductFilter(null, null, null, null, null, null, null)).size());
+    }
+
+    @Test
+    void findAllByFilter_byNameCurrencyAndPriceRange_returnsMatchingProducts() {
+        productService.createProduct(new CreateProductRequest(
+                "JetBrains Rider", null, 10,
+                new Price(Currency.EUR, new BigDecimal("15.00")),
+                new HashSet<>(Set.of(ideCategory))
+        ));
+        productService.createProduct(new CreateProductRequest(
+                "JetBrains All", null, 10,
+                new Price(Currency.EUR, new BigDecimal("30.00")),
+                new HashSet<>(Set.of(ideCategory))
+        ));
+        productService.createProduct(new CreateProductRequest(
+                "JetBrains USD", null, 10,
+                new Price(Currency.USD, new BigDecimal("15.00")),
+                new HashSet<>(Set.of(ideCategory))
+        ));
+
+        List<Product> result = productService.findAllByFilter(new ProductFilter(
+                "jetbrains", Currency.EUR, new BigDecimal("10.00"), new BigDecimal("20.00"),
+                null, null, null
+        ));
+
+        assertEquals(1, result.size());
+        assertEquals("JetBrains Rider", result.getFirst().getName());
+    }
+
+    @Test
+    void findAllByFilter_byCategoryId_returnsDistinctProductsInCategory() {
+        productService.createProduct(new CreateProductRequest(
+                "GitHub Codespaces", null, 10,
+                new Price(Currency.USD, new BigDecimal("20.00")),
+                new HashSet<>(Set.of(ideCategory, cloudCategory))
+        ));
+        productService.createProduct(new CreateProductRequest(
+                "AWS", null, null,
+                new Price(Currency.USD, new BigDecimal("50.00")),
+                new HashSet<>(Set.of(cloudCategory))
+        ));
+
+        List<Product> ideProducts = productService.findAllByFilter(
+                new ProductFilter(null, null, null, null, null, ideCategory.getId(), null));
+
+        assertEquals(1, ideProducts.size());
+        assertEquals("GitHub Codespaces", ideProducts.getFirst().getName());
+    }
+
+    @Test
+    void findAllByFilter_byActiveStatus_filtersCorrectly() {
+        productService.createProduct(new CreateProductRequest(
+                "ActiveTool", null, 10,
+                new Price(Currency.CZK, new BigDecimal("100.00")),
+                new HashSet<>(Set.of(ideCategory))
+        ));
+        Product inactive = productService.createProduct(new CreateProductRequest(
+                "InactiveTool", null, 10,
+                new Price(Currency.CZK, new BigDecimal("100.00")),
+                new HashSet<>(Set.of(ideCategory))
+        ));
+        inactive.setActive(false);
+        productRepository.save(inactive);
+
+        List<Product> activeOnly = productService.findAllByFilter(
+                new ProductFilter(null, null, null, null, true, null, null));
+        List<Product> inactiveOnly = productService.findAllByFilter(
+                new ProductFilter(null, null, null, null, false, null, null));
+
+        assertEquals(1, activeOnly.size());
+        assertEquals("ActiveTool", activeOnly.getFirst().getName());
+        assertEquals(1, inactiveOnly.size());
+        assertEquals("InactiveTool", inactiveOnly.getFirst().getName());
+    }
+
+    @Test
+    void findAllByFilter_onlyWithAvailableSeats_excludesFullAndIncludesUnlimitedAndAvailable() {
+        Department dept = new Department();
+        dept.setName("FilterDept");
+        dept.setDefaultMonthlyLimit(new BigDecimal("10000.00"));
+        dept = departmentRepository.save(dept);
+
+        User user = userRepository.save(User.builder()
+                .email(new Email("filter.user@teampass.test"))
+                .passwordHash("hashed")
+                .name("Test")
+                .surname("User")
+                .personId("FLT-1")
+                .department(dept)
+                .build());
+
+        Product fullProduct = productService.createProduct(new CreateProductRequest(
+                "FullTool", null, 1,
+                new Price(Currency.EUR, new BigDecimal("10.00")),
+                new HashSet<>(Set.of(ideCategory))
+        ));
+        Product releasedOnlyProduct = productService.createProduct(new CreateProductRequest(
+                "ReleasedSeatTool", null, 1,
+                new Price(Currency.EUR, new BigDecimal("10.00")),
+                new HashSet<>(Set.of(ideCategory))
+        ));
+        Product unlimitedProduct = productService.createProduct(new CreateProductRequest(
+                "UnlimitedTool", null, null,
+                new Price(Currency.EUR, new BigDecimal("10.00")),
+                new HashSet<>(Set.of(ideCategory))
+        ));
+
+        licenseRepository.save(License.builder()
+                .user(user)
+                .product(fullProduct)
+                .lockedPrice(new BigDecimal("250.00"))
+                .status(LicenseStatus.ACTIVE)
+                .build());
+        licenseRepository.save(License.builder()
+                .user(user)
+                .product(releasedOnlyProduct)
+                .lockedPrice(new BigDecimal("250.00"))
+                .status(LicenseStatus.RELEASED)
+                .build());
+
+        List<Product> available = productService.findAllByFilter(
+                new ProductFilter(null, null, null, null, null, null, true));
+
+        assertEquals(2, available.size());
+        Set<String> names = Set.of(available.get(0).getName(), available.get(1).getName());
+        assertTrue(names.contains("ReleasedSeatTool"));
+        assertTrue(names.contains("UnlimitedTool"));
+        assertFalse(names.contains("FullTool"));
     }
 }
