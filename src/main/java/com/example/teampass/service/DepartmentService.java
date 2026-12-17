@@ -65,7 +65,7 @@ public class DepartmentService {
         return department;
     }
 
-    private void assignCorrectArgumentsIntoDepartment(Department department, UpdateDepartmentRequest request) {
+    private void assignCorrectArgumentsIntoDepartment(@NonNull Department department, @NonNull UpdateDepartmentRequest request) {
         if (request.name() != null && !Objects.equals(department.getName(), request.name())) {
             if (departmentRepository.existsByName(request.name())) {
                 throw new AlreadyExistsException("Department with name " + request.name() + " already exists");

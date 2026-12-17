@@ -81,11 +81,11 @@ public class ProductService {
     }
 
     @Transactional
-    public Product save(Product product) {
+    public Product save(@NonNull Product product) {
         return productRepository.save(product);
     }
 
-    private void assignCorrectArgumentsIntoProduct(Product product, UpdateProductRequest request) {
+    private void assignCorrectArgumentsIntoProduct(@NonNull Product product, @NonNull UpdateProductRequest request) {
         if (request.name() != null && !Objects.equals(product.getName(), request.name())) {
             if (productRepository.existsByName(request.name())) {
                 throw new AlreadyExistsException("Product with name " + request.name() + " already exists");
