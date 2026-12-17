@@ -6,6 +6,7 @@ import com.example.teampass.model.license.LicenseStatus;
 import com.example.teampass.model.product.Category;
 import com.example.teampass.model.product.Product;
 import jakarta.persistence.criteria.*;
+import lombok.NonNull;
 
 import java.util.List;
 
@@ -17,11 +18,11 @@ public class ProductRepositoryImpl extends AbstractCriteriaRepository<Product, P
 
     @Override
     protected void configureQuery(
-            ProductFilter filter,
-            CriteriaBuilder cb,
-            CriteriaQuery<Product> cq,
-            Root<Product> root,
-            List<Predicate> predicates
+            @NonNull ProductFilter filter,
+            @NonNull CriteriaBuilder cb,
+            @NonNull CriteriaQuery<Product> cq,
+            @NonNull Root<Product> root,
+            @NonNull List<Predicate> predicates
     ) {
         if (filter.name() != null && !filter.name().isBlank()) {
             predicates.add(cb.like(

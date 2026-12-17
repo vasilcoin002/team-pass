@@ -1,5 +1,6 @@
 package com.example.teampass.service;
 
+import com.example.teampass.dto.LicenseRequestFilter;
 import com.example.teampass.exception.AccessDeniedException;
 import com.example.teampass.exception.DuplicateLicenseRequestException;
 import com.example.teampass.exception.InactiveProductException;
@@ -401,5 +402,113 @@ class LicenseRequestServiceTest {
     void cancelRequest_requestNotFound_throwsIllegalArgumentException() {
         assertThrows(IllegalArgumentException.class, () ->
                 licenseRequestService.cancelRequest(999999L, user.getId()));
+    }
+
+    // --- Slice 4: findAllByFilter ---
+
+    @Test
+    void findAllByFilter_nullOrEmptyFilter_returnsAllRequests() {
+        licenseRequestService.requestLicense(user.getId(), product.getId(), "Request 1");
+        licenseRequestService.requestLicense(manager.getId(), product.getId(), "Request 2");
+
+        assertEquals(2, licenseRequestService.findAllByFilter(null).size());
+        assertEquals(2, licenseRequestService.findAllByFilter(
+                new LicenseRequestFilter(null, null, null, null, null, null, null)
+        ).size());
+    }
+
+    @Test
+    void findAllByFilter_byUserDepartmentProductAndStatus_returnsMatchingRequests() {
+        Department otherDept = new Department();
+        otherDept.setName("Marketing");
+        otherDept.setDefaultMonthlyLimit(new BigDecimal("5000.00"));
+        otherDept = departmentRepository.save(otherDept);
+
+        User otherUser = User.builder()
+                .email(new Email("marketing@teampass.test"))
+                .passwordHash("hashed-password")
+                .name("Eva")
+                .surname("Kralova")
+                .personId("EMP-099")
+                .department(otherDept)
+                .build();
+        otherUser = userRepository.save(otherUser);
+
+        Product otherProduct = new Product();
+        otherProduct.setName("Figma");
+        otherProduct.setPrice(new Price(Currency.EUR, new BigDecimal("15.00")));
+        otherProduct.setMaxSeatsCount(10);
+        otherProduct.setActive(true);
+        otherProduct = productRepository.save(otherProduct);
+
+        LicenseRequest matching = licenseRequestService.requestLicense(user.getId(), product.getId(), "Match");
+        licenseRequestService.approveRequest(matching.getId(), manager.getId());
+        licenseRequestService.requestLicense(user.getId(), otherProduct.getId(), "Pending other product");
+        licenseRequestService.requestLicense(otherUser.getId(), product.getId(), "Other dept");
+
+        List<LicenseRequest> result = licenseRequestService.findAllByFilter(new LicenseRequestFilter(
+                user.getId(),
+                department.getId(),
+                product.getId(),
+                LicenseRequestStatus.ACCEPTED,
+                null,
+                null,
+                null
+        ));
+
+        assertEquals(1, result.size());
+        assertEquals(matching.getId(), result.getFirst().getId());
+    }
+
+    @Test
+    void findAllByFilter_byReviewedById_returnsMatchingRequests() {
+        LicenseRequest accepted = licenseRequestService.requestLicense(user.getId(), product.getId(), "Accept me");
+        licenseRequestService.approveRequest(accepted.getId(), manager.getId());
+        licenseRequestService.requestLicense(manager.getId(), product.getId(), "Unreviewed");
+
+        List<LicenseRequest> result = licenseRequestService.findAllByFilter(new LicenseRequestFilter(
+                null, null, null, null, manager.getId(), null, null
+        ));
+
+        assertEquals(1, result.size());
+        assertEquals(accepted.getId(), result.getFirst().getId());
+    }
+
+    @Test
+    void findAllByFilter_byCreatedDateRange_returnsMatchingRequests() {
+        LocalDateTime now = LocalDateTime.now();
+
+        LicenseRequest oldRequest = LicenseRequest.builder()
+                .user(user)
+                .product(product)
+                .message("Old")
+                .build();
+        oldRequest.setAt(now.minusDays(10));
+        licenseRequestRepository.save(oldRequest);
+
+        LicenseRequest recentRequest = LicenseRequest.builder()
+                .user(manager)
+                .product(product)
+                .message("Recent")
+                .build();
+        recentRequest.setAt(now.minusDays(1));
+        recentRequest = licenseRequestRepository.save(recentRequest);
+
+        List<LicenseRequest> result = licenseRequestService.findAllByFilter(new LicenseRequestFilter(
+                null, null, null, null, null, now.minusDays(3), now
+        ));
+
+        assertEquals(1, result.size());
+        assertEquals(recentRequest.getId(), result.getFirst().getId());
+    }
+
+    @Test
+    void findAllByFilter_invalidDateRange_throwsIllegalArgumentException() {
+        LocalDateTime now = LocalDateTime.now();
+
+        assertThrows(IllegalArgumentException.class, () ->
+                licenseRequestService.findAllByFilter(new LicenseRequestFilter(
+                        null, null, null, null, null, now, now.minusDays(1)
+                )));
     }
 }

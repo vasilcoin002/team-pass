@@ -6,6 +6,7 @@ import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
+import lombok.NonNull;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -36,10 +37,10 @@ public abstract class AbstractCriteriaRepository<E, F> {
     }
 
     protected abstract void configureQuery(
-            F filter,
-            CriteriaBuilder cb,
-            CriteriaQuery<E> cq,
-            Root<E> root,
-            List<Predicate> predicates
+            @NonNull F filter,
+            @NonNull CriteriaBuilder cb,
+            @NonNull CriteriaQuery<E> cq,
+            @NonNull Root<E> root,
+            @NonNull List<Predicate> predicates
     );
 }

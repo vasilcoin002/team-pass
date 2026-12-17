@@ -6,6 +6,7 @@ import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
+import lombok.NonNull;
 
 import java.util.List;
 
@@ -16,7 +17,13 @@ public class LicenseRepositoryImpl extends AbstractCriteriaRepository<License, L
     }
 
     @Override
-    protected void configureQuery(LicenseFilter filter, CriteriaBuilder cb, CriteriaQuery<License> cq, Root<License> root, List<Predicate> predicates) {
+    protected void configureQuery(
+            @NonNull LicenseFilter filter,
+            @NonNull CriteriaBuilder cb,
+            @NonNull CriteriaQuery<License> cq,
+            @NonNull Root<License> root,
+            @NonNull List<Predicate> predicates
+    ) {
         if (filter.ownerId() != null) {
             predicates.add(
                     cb.equal(root.get("user").get("id"), filter.ownerId())

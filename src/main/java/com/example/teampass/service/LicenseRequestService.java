@@ -1,6 +1,8 @@
 package com.example.teampass.service;
 
+import com.example.teampass.dto.LicenseRequestFilter;
 import com.example.teampass.exception.*;
+import com.example.teampass.model.license.License;
 import com.example.teampass.model.license.LicenseRequest;
 import com.example.teampass.model.license.LicenseRequestStatus;
 import com.example.teampass.model.license.LicenseStatus;
@@ -27,6 +29,44 @@ public class LicenseRequestService {
     private final LicenseRequestRepository licenseRequestRepository;
     private final LicenseRepository licenseRepository;
 
+
+    @Transactional(readOnly = true)
+    public LicenseRequest getLicenseRequestOrThrow(@NonNull Long requestId) {
+        return findLicenseRequestOrThrow(requestId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<LicenseRequest> getAllProductPendingLicenseRequests(@NonNull Long productId) {
+        return licenseRequestRepository.findAllProductPendingRequests(productId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<LicenseRequest> findAllByFilter(LicenseRequestFilter filter) {
+        return licenseRequestRepository.findByFilter(filter);
+    }
+
+    private LicenseRequest findLicenseRequestOrThrow(@NonNull Long requestId) {
+        Optional<LicenseRequest> optionalLicenseRequest = licenseRequestRepository.findById(requestId);
+        return optionalLicenseRequest.orElseThrow(
+                () -> new IllegalArgumentException("License request with id " + requestId + " not found")
+        );
+    }
+
+    private LicenseRequest getPendingRequestForManagerOrThrow(@NonNull Long requestId, @NonNull User manager) {
+        LicenseRequest licenseRequest = findLicenseRequestOrThrow(requestId);
+
+        if (!manager.getDepartment().equals(licenseRequest.getDepartment())) {
+            throw new AccessDeniedException(
+                    "Manager has to be from the department " + licenseRequest.getDepartment().getName()
+            );
+        }
+
+        if (licenseRequest.getStatus() != LicenseRequestStatus.PENDING) {
+            throw new InvalidLicenseRequestStateException("License request has to be pending to review it");
+        }
+
+        return licenseRequest;
+    }
 
     @Transactional
     public LicenseRequest requestLicense(@NonNull Long userId, @NonNull Long productId, String message) {
@@ -136,39 +176,6 @@ public class LicenseRequestService {
         licenseRequest = licenseRequestRepository.save(licenseRequest);
 
         licenseService.issueLicense(licenseRequest);
-
-        return licenseRequest;
-    }
-
-    @Transactional(readOnly = true)
-    public LicenseRequest getLicenseRequestOrThrow(@NonNull Long requestId) {
-        return findLicenseRequestOrThrow(requestId);
-    }
-
-    @Transactional(readOnly = true)
-    public List<LicenseRequest> getAllProductPendingLicenseRequests(@NonNull Long productId) {
-        return licenseRequestRepository.findAllProductPendingRequests(productId);
-    }
-
-    private LicenseRequest findLicenseRequestOrThrow(@NonNull Long requestId) {
-        Optional<LicenseRequest> optionalLicenseRequest = licenseRequestRepository.findById(requestId);
-        return optionalLicenseRequest.orElseThrow(
-                () -> new IllegalArgumentException("License request with id " + requestId + " not found")
-        );
-    }
-
-    private LicenseRequest getPendingRequestForManagerOrThrow(@NonNull Long requestId, @NonNull User manager) {
-        LicenseRequest licenseRequest = findLicenseRequestOrThrow(requestId);
-
-        if (!manager.getDepartment().equals(licenseRequest.getDepartment())) {
-            throw new AccessDeniedException(
-                    "Manager has to be from the department " + licenseRequest.getDepartment().getName()
-            );
-        }
-
-        if (licenseRequest.getStatus() != LicenseRequestStatus.PENDING) {
-            throw new InvalidLicenseRequestStateException("License request has to be pending to review it");
-        }
 
         return licenseRequest;
     }

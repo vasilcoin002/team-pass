@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface LicenseRequestRepository extends JpaRepository<LicenseRequest, Long> {
+public interface LicenseRequestRepository extends JpaRepository<LicenseRequest, Long>, LicenseRequestRepositoryCustom {
 
     boolean existsByUserIdAndProductIdAndStatus(
             Long userId, Long productId, LicenseRequestStatus status);
