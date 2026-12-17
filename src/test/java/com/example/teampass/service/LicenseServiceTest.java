@@ -1,5 +1,6 @@
 package com.example.teampass.service;
 
+import com.example.teampass.dto.LicenseFilter;
 import com.example.teampass.exception.AccessDeniedException;
 import com.example.teampass.exception.DuplicateLicenseRequestException;
 import com.example.teampass.exception.InactiveProductException;
@@ -33,6 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -566,5 +568,103 @@ class LicenseServiceTest {
         DepartmentMonthlyBudget updated = budgetRepository.findById(currentBudget.getId()).orElseThrow();
         assertEquals(0, new BigDecimal("625.00").compareTo(updated.getSpent()));
         assertTrue(updated.getSpent().compareTo(updated.getLimit()) > 0);
+    }
+
+    @Test
+    void findAllByFilter_nullOrEmptyFilter_returnsAllLicenses() {
+        licenseService.issueLicense(employee, product);
+        licenseService.issueLicense(manager, product);
+
+        assertEquals(2, licenseService.findAllByFilter(null).size());
+        assertEquals(2, licenseService.findAllByFilter(
+                new LicenseFilter(null, null, null, null, null, null, null, null, null)).size());
+    }
+
+    @Test
+    void findAllByFilter_byOwnerProductStatusAndPriceRange_returnsMatchingLicenses() {
+        Product secondProduct = new Product();
+        secondProduct.setName("Figma");
+        secondProduct.setMaxSeatsCount(5);
+        secondProduct.setPrice(new Price(Currency.EUR, new BigDecimal("10.00"))); // 250.00 CZK
+        secondProduct.setActive(true);
+        secondProduct = productRepository.save(secondProduct);
+
+        License empJetbrains = licenseService.issueLicense(employee, product);       // 625.00
+        License empFigma = licenseService.issueLicense(employee, secondProduct);   // 250.00
+        License mgrJetbrains = licenseService.issueLicense(manager, product);      // 625.00
+        licenseService.releaseLicense(mgrJetbrains.getId(), manager.getId());
+
+        List<License> result = licenseService.findAllByFilter(new LicenseFilter(
+                employee.getId(),
+                new BigDecimal("400.00"),
+                new BigDecimal("700.00"),
+                null, null, null, null,
+                product.getId(),
+                LicenseStatus.ACTIVE
+        ));
+
+        assertEquals(1, result.size());
+        assertEquals(empJetbrains.getId(), result.getFirst().getId());
+    }
+
+    @Test
+    void findAllByFilter_byAssignedAndReleasedDateRanges_filtersCorrectly() {
+        LocalDateTime beforeStart = LocalDateTime.now().minusMinutes(5);
+        License active = licenseService.issueLicense(employee, product);
+        License released = licenseService.issueLicense(manager, product);
+        licenseService.releaseLicense(released.getId(), manager.getId());
+        LocalDateTime afterEnd = LocalDateTime.now().plusMinutes(5);
+
+        List<License> assignedInRange = licenseService.findAllByFilter(new LicenseFilter(
+                null, null, null,
+                afterEnd, beforeStart,
+                null, null,
+                null, null
+        ));
+        assertEquals(2, assignedInRange.size());
+
+        List<License> releasedInRange = licenseService.findAllByFilter(new LicenseFilter(
+                null, null, null,
+                null, null,
+                afterEnd, beforeStart,
+                null, null
+        ));
+        assertEquals(1, releasedInRange.size());
+        assertEquals(released.getId(), releasedInRange.getFirst().getId());
+        assertNotEquals(active.getId(), releasedInRange.getFirst().getId());
+    }
+
+    @Test
+    void findAllByFilter_invalidDateRanges_throwsIllegalArgumentException() {
+        LocalDateTime earlier = LocalDateTime.now().minusDays(2);
+        LocalDateTime later = LocalDateTime.now().minusDays(1);
+
+        assertThrows(IllegalArgumentException.class, () ->
+                licenseService.findAllByFilter(new LicenseFilter(
+                        null, null, null,
+                        earlier, later,
+                        null, null,
+                        null, null
+                )));
+
+        assertThrows(IllegalArgumentException.class, () ->
+                licenseService.findAllByFilter(new LicenseFilter(
+                        null, null, null,
+                        null, null,
+                        earlier, later,
+                        null, null
+                )));
+    }
+
+    @Test
+    void findAllByFilter_invalidPriceRange_throwsIllegalArgumentException() {
+        assertThrows(IllegalArgumentException.class, () ->
+                licenseService.findAllByFilter(new LicenseFilter(
+                        null,
+                        new BigDecimal("500.00"),
+                        new BigDecimal("100.00"),
+                        null, null, null, null,
+                        null, null
+                )));
     }
 }

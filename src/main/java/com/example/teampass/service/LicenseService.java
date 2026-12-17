@@ -1,5 +1,6 @@
 package com.example.teampass.service;
 
+import com.example.teampass.dto.LicenseFilter;
 import com.example.teampass.exception.*;
 import com.example.teampass.model.department.Department;
 import com.example.teampass.model.department.DepartmentMonthlyBudget;
@@ -104,6 +105,11 @@ public class LicenseService {
                 .status(LicenseStatus.ACTIVE)
             .build()
         );
+    }
+
+    @Transactional(readOnly = true)
+    public List<License> findAllByFilter(LicenseFilter filter) {
+        return licenseRepository.findByFilter(filter);
     }
 
     @Transactional

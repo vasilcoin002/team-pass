@@ -5,6 +5,5 @@ import com.example.teampass.model.product.Product;
 
 import java.util.List;
 
-public interface ProductRepositoryCustom {
-    List<Product> findByFilter(ProductFilter filter);
+public interface ProductRepositoryCustom extends CustomFilterRepository<Product, ProductFilter> {
 }

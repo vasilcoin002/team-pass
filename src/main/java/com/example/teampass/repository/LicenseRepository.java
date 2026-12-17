@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface LicenseRepository extends JpaRepository<License, Long> {
+public interface LicenseRepository extends JpaRepository<License, Long>, LicenseRepositoryCustom {
 
     long countByProductIdAndStatus(Long productId, LicenseStatus status);
     boolean existsByUserIdAndProductIdAndStatus(
