@@ -1,5 +1,7 @@
 package com.example.teampass.exception;
 
+import com.example.teampass.dto.LoginRequest;
+import jakarta.validation.Valid;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -14,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -111,6 +114,20 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.timestamp").isNotEmpty());
     }
 
+    @Test
+    void invalidRequestBody_returns400WithFieldErrors() throws Exception {
+        mockMvc.perform(post("/test/validated")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"not-an-email\",\"password\":\"\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andExpect(jsonPath("$.message", containsString("email")))
+                .andExpect(jsonPath("$.message", containsString("password")))
+                .andExpect(jsonPath("$.path").value("/test/validated"))
+                .andExpect(jsonPath("$.timestamp").isNotEmpty());
+    }
+
     @RestController
     @RequestMapping("/test")
     static class TestController {
@@ -157,6 +174,10 @@ class GlobalExceptionHandlerTest {
 
         @PostMapping("/json")
         void json(@RequestBody Map<String, Object> body) {
+        }
+
+        @PostMapping("/validated")
+        void validated(@Valid @RequestBody LoginRequest body) {
         }
     }
 }

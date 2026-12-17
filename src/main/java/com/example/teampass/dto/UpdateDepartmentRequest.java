@@ -1,11 +1,13 @@
 package com.example.teampass.dto;
 
+import jakarta.validation.constraints.PositiveOrZero;
+
 import java.math.BigDecimal;
 
 public record UpdateDepartmentRequest(
 
         String name,
-        BigDecimal defaultMonthlyLimit
+        @PositiveOrZero BigDecimal defaultMonthlyLimit
 
 ) {
     public boolean isEmpty() {

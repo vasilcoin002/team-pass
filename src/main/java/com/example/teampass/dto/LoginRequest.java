@@ -1,8 +1,9 @@
 package com.example.teampass.dto;
 
-import lombok.NonNull;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
 
 public record LoginRequest(
-        @NonNull String email,
-        @NonNull String password
+        @NotBlank @Email String email,
+        @NotBlank String password
 ) {}

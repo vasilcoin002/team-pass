@@ -1,17 +1,19 @@
 package com.example.teampass.dto;
 
-import lombok.NonNull;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 
 public record CreateUserRequest (
 
-    @NonNull String email,
-    @NonNull String password,
+    @NotBlank @Email String email,
+    @NotBlank String password,
 
-    @NonNull String name,
-    @NonNull String surname,
-    @NonNull String personId,
+    @NotBlank String name,
+    @NotBlank String surname,
+    @NotBlank String personId,
     String description,
 
-    @NonNull Long departmentId
+    @NotNull Long departmentId
 
 ) {}

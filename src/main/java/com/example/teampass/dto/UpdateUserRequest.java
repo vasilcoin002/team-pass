@@ -1,8 +1,10 @@
 package com.example.teampass.dto;
 
+import jakarta.validation.constraints.Email;
+
 public record UpdateUserRequest (
 
-        String email,
+        @Email String email,
         String password,
 
         String name,

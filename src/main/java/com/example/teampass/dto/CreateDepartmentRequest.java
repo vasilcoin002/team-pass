@@ -1,12 +1,14 @@
 package com.example.teampass.dto;
 
-import lombok.NonNull;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
 
 import java.math.BigDecimal;
 
 public record CreateDepartmentRequest(
 
-        @NonNull String name,
-        @NonNull BigDecimal defaultMonthlyLimit
+        @NotBlank String name,
+        @NotNull @PositiveOrZero BigDecimal defaultMonthlyLimit
 
 ) {}

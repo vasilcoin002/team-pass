@@ -2,6 +2,7 @@ package com.example.teampass.dto;
 
 import com.example.teampass.model.product.Category;
 import com.example.teampass.model.product.Price;
+import jakarta.validation.constraints.Positive;
 
 import java.util.Set;
 
@@ -9,7 +10,7 @@ public record UpdateProductRequest (
 
     String name,
     String description,
-    Integer maxSeatsCount,
+    @Positive Integer maxSeatsCount,
     Price price,
     Set<Category> categories
 
