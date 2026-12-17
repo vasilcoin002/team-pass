@@ -13,4 +13,12 @@ public record ProductFilter(
         Long categoryId,
         Boolean onlyWithAvailableSeats
 ) {
+    public ProductFilter {
+        if (minPrice != null && maxPrice != null && minPrice.compareTo(maxPrice) > 0) {
+            throw new IllegalArgumentException(
+                    "Parameter 'minPrice' (" + minPrice +
+                    ") can not be greater than 'maxPrice' (" + maxPrice + ")"
+            );
+        }
+    }
 }

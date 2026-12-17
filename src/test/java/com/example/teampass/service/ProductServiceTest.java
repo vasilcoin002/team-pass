@@ -428,4 +428,12 @@ class ProductServiceTest {
         assertTrue(names.contains("UnlimitedTool"));
         assertFalse(names.contains("FullTool"));
     }
+
+    @Test
+    void findAllByFilter_invalidPriceRange_throwsIllegalArgumentException() {
+        assertThrows(IllegalArgumentException.class, () ->
+                productService.findAllByFilter(new ProductFilter(
+                        null, null, new BigDecimal("500.00"), new BigDecimal("100.00"), null, null, null
+                )));
+    }
 }
