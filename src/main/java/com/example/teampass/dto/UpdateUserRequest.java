@@ -10,9 +10,7 @@ public record UpdateUserRequest (
         String name,
         String surname,
         String personId,
-        String description,
-
-        Long departmentId
+        String description
 
 ) {
     public boolean isEmpty() {
@@ -21,7 +19,6 @@ public record UpdateUserRequest (
                 name == null &&
                 surname == null &&
                 personId == null &&
-                description == null &&
-                departmentId == null;
+                description == null;
     }
 }
