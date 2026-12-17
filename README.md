@@ -32,6 +32,7 @@ TeamPass provides centralized governance of paid SaaS tools, per-seat license ca
 ## Tech Stack
 
 - **Language & Framework:** Java 25, Spring Boot 4.1.2
+- **Frontend:** React 19, TypeScript, Vite, React Router
 - **Persistence:** Spring Data JPA, Hibernate ORM, H2 (runtime & tests)
 - **Security:** Spring Security, OAuth2 Resource Server (JWT), JJWT (`0.13.0`)
 - **Validation & Docs:** Spring Boot Validation (Jakarta Bean Validation), `springdoc-openapi-starter-webmvc-ui` (`3.3.0`)
@@ -49,6 +50,7 @@ TeamPass provides centralized governance of paid SaaS tools, per-seat license ca
   - `security/` — stateless JWT authentication (`SecurityConfig`, `JwtService`, `AuthService`, `AuthController`).
   - `exception/` & `dto/` — Jakarta Validation request DTOs and `GlobalExceptionHandler` (`@RestControllerAdvice`).
   - `config/` — `OpenApiConfig` (Swagger UI + Bearer auth) and `DemoDataSeeder` (`dev`/`demo` profiles).
+- **Frontend (`frontend/`):** React + TypeScript + Vite Web GUI with JWT authentication, role-aware navigation, and `/api` dev proxy.
 - **Domain Model Diagram:**
 
 ![TeamPass Domain Model](docs/domain_model.png)
@@ -59,6 +61,7 @@ TeamPass provides centralized governance of paid SaaS tools, per-seat license ca
 
 ### Prerequisites
 - **Java 25** (Maven Wrapper `./mvnw` is included)
+- **Node.js 22+** & **npm** (for the Web GUI in `frontend/`)
 
 ### 1. Configure Environment
 Create a `.env` file from [`.env.example`](.env.example) and set a Base64-encoded 256-bit JWT secret:
@@ -76,7 +79,17 @@ Start the application with the `dev` (or `demo`) profile so `DemoDataSeeder` pop
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
 ```
 
-### 3. Open Swagger UI
+### 3. Run Frontend (Web GUI)
+In a separate terminal:
+
+```bash
+npm --prefix frontend install
+npm --prefix frontend run dev
+```
+
+Open **http://localhost:5173** (the Vite dev server proxies `/api` requests to `http://localhost:8080`).
+
+### 4. Open Swagger UI
 Once running, open:
 - **Swagger UI:** http://localhost:8080/swagger-ui.html
 - **OpenAPI JSON:** http://localhost:8080/v3/api-docs
