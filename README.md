@@ -94,6 +94,15 @@ Once running, open:
 - **Swagger UI:** http://localhost:8080/swagger-ui.html
 - **OpenAPI JSON:** http://localhost:8080/v3/api-docs
 
+### Run Everything with Docker (PostgreSQL + Backend + Frontend)
+Make sure `.env` is configured (Step 1 above), then run:
+
+```bash
+docker compose up --build
+```
+- **Web GUI:** http://localhost:3000
+- **Swagger UI:** http://localhost:8080/swagger-ui.html
+
 ### Demo Accounts (`dev` / `demo` profile)
 All demo accounts use password: `password123`
 
